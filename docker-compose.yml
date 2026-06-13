@@ -1,0 +1,45 @@
+services:
+  # Base de datos PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: vehiculos_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USUARIO:-postgres}
+      POSTGRES_PASSWORD: ${DB_CONTRASENA:-postgres}
+      POSTGRES_DB: ${DB_NOMBRE:-vehiculos_db}
+    ports:
+      - '5433:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USUARIO:-postgres} -d ${DB_NOMBRE:-vehiculos_db}']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Aplicación NestJS (perfil "app": solo se levanta si lo pides explícitamente)
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vehiculos_app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Dentro de la red de Docker el host de la BD es el nombre del servicio
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USUARIO: ${DB_USUARIO:-postgres}
+      DB_CONTRASENA: ${DB_CONTRASENA:-postgres}
+      DB_NOMBRE: ${DB_NOMBRE:-vehiculos_db}
+      PORT: 3000
+    ports:
+      - '3000:3000'
+    profiles:
+      - app
+
+volumes:
+  postgres_data:
